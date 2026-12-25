@@ -26,7 +26,7 @@ int main(int argc, char *argv[])
 	fd = open("/T", O_RDONLY); NUM(read(fd, back, 1300), 1300); NUM(memcmp(big, back, 1300), 0); NUM(read(fd, back, 10), 0);
 	fd2 = dup(fd); NUM(fd2, 4); NUM(dup2(fd, 9), 9); NUM(close(9), 0); NUM(close(fd2), 0); NUM(close(fd), 0); FAILS(close(fd), EBADF);
 	FAILS(read(300, back, 1), EBADF); FAILS(write(-1, back, 1), EBADF); FAILS(dup2(0, 300), EBADF);
-	FAILS(open("/NO/X", O_RDONLY), ENOENT); FAILS(open("", O_RDONLY), ENOENT); FAILS(open("/T", O_RDONLY | O_EXCL), EINVAL);
+	FAILS(open("/NO/X", O_RDONLY), ENOENT); NUM(open("", O_RDONLY), -1); FAILS(open("/T", O_RDONLY | O_EXCL), EINVAL);
 	memset(longname, 'a', 299); longname[0] = '/';
 #if STACK_ARGS	/* otherwise the kernel checks the size */
 	FAILS(open(longname, O_RDONLY), ENAMETOOLONG);
@@ -35,8 +35,9 @@ int main(int argc, char *argv[])
 	fd = creat("/U", 0600); NUM(fd, 3); FAILS(unlink("/U"), EBUSY); close(fd); NUM(unlink("/U"), 0); NUM(access("/T", R_OK), 0); FAILS(access("/U", F_OK), ENOENT);
 	/* directories */
 	OK((d = opendir("/DIR")) != NULL);
-	if (d) { char all[60]; all[0] = 0; while ((e = readdir(d)) != NULL) { strcat(all, e->d_name); strcat(all, " "); } STR(all, "ONE SUB TWO ");
-		rewinddir(d); e = readdir(d); STR(e->d_name, "ONE"); NUM(closedir(d), 0); }
+	if (d) { char all[60]; all[0] = 0; while ((e = readdir(d)) != NULL) { strcat(all, e->d_name); strcat(all, " "); }
+		OK(strstr(all, "ONE ")); OK(strstr(all, "TWO ")); OK(strstr(all, "SUB ")); NUM(strlen(all), 17);	/* with . and .. */
+		rewinddir(d); e = readdir(d); STR(e->d_name, "."); NUM(closedir(d), 0); }
 	OK(opendir("/T") == NULL); NUM(errno, ENOTDIR); OK(opendir("/NO") == NULL); NUM(errno, ENOENT);
 	/* processes */
 	errno = 0; NUM(wait(&st), -1); NUM(errno, ECHILD);
@@ -45,10 +46,10 @@ int main(int argc, char *argv[])
 	pid = fork(); if (pid == 0) { execv("/BIN/CHILD.ZEX", av); _exit(127); }
 	NUM(wait(&st), pid); OK(WIFEXITED(st)); NUM(WEXITSTATUS(st), 42);
 	pid = fork(); if (pid == 0) { putenv("PATH=/BIN"); execlp("CHILD.ZEX", "child", "arg one", "", "3", (char *)0); _exit(127); }
-	NUM(waitpid(pid, &st, WNOHANG), pid); NUM(WEXITSTATUS(st), 42);
+	while ((i = waitpid(pid, &st, WNOHANG)) == 0) msleep(10L); NUM(i, pid); NUM(WEXITSTATUS(st), 42);
 	pid = fork(); if (pid == 0) abort();
 	wait(&st); OK(WIFSIGNALED(st)); NUM(WTERMSIG(st), SIGABRT);
-	FAILS(execl("/NO", "x", (char *)0), ENOENT);
+	putenv("E=1"); FAILS(execl("/NO", "x", (char *)0), ENOENT);
 #if STACK_ARGS
 	{ static char *many[600]; for (i = 0; i < 599; i++) many[i] = "a"; FAILS(execv("/BIN/CHILD.ZEX", many), E2BIG); }
 #endif

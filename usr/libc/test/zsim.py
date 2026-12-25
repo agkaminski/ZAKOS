@@ -453,13 +453,15 @@ class Kernel:
         prefix = f.name.rstrip('/') + '/'
         names = sorted(p[len(prefix):] for p in self.fs
                        if p.startswith(prefix) and p != '/' and '/' not in p[len(prefix):])
+        if f.name != '/':
+            names = ['.', '..'] + names
         # The first entry is a removed one
         if idx == 0:
             raise Err('EAGAIN')
         if idx > len(names):
             raise Err('ENOENT')
         name = names[idx - 1]
-        self.put(dentry, self.dentry(self.fs[prefix + name], name))
+        self.put(dentry, self.dentry(self.fs[self.norm(prefix + name)], name))
         return 0
 
     def dentry(self, node, name=''):

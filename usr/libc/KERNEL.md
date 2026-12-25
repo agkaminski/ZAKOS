@@ -12,11 +12,14 @@ each of them.
 | all | An unknown number should return `-ENOSYS`. Now the kernel jumps to a random address | #8 |
 | `waitpid` | Waiting for a given child hangs when another one has ended | #1 |
 | `waitpid` | `WNOHANG` with nothing to collect should be 0, not `-EAGAIN` (the library translates it) | |
+| `fork` | The child has to get its own memory. Now it runs in the memory of the parent until `execv` | #11 |
+| `fork`, `execv` | The page allocator breaks after a few processes | #12 |
 | `dup2` | A closed `oldfd` | #2 |
 | all with `fd` | Descriptor 16 is accepted | #3 |
 | `open` | `O_APPEND` has to work for every write | #4 |
 | `read` | A terminal has to return what it has, not wait for the whole buffer. The library reads the terminal by single characters because of that | #5 |
 | `open` | `O_EXCL`. The library rejects it with `EINVAL` | |
+| `open` | An empty path should give `-ENOENT`, not `-EINVAL` | |
 | `remove` | An open file: remove the name now, the data on the last `close` | |
 
 ## New calls

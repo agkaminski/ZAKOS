@@ -9,5 +9,5 @@ int execl(const char *path, const char *arg1, ...)
 	/* The arguments are pushed from right to left, which makes a perfect
 	 * argument array.
 	 */
-	return execve(path, (char * const *) &arg1, environ);
+	return execv(path, (char * const *) &arg1);
 }

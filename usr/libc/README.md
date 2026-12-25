@@ -14,6 +14,15 @@ address space.
     make test               # tests in ucsim_z80, needs python3
     make test TESTS=stdio   # one of them
 
+The same tests run on ZAKOS itself in the simulator of the computer,
+[ZAKSIM](https://github.com/agkaminski/ZAKSIM). It needs ZAKOS compiled by
+`build.sh`:
+
+    python3 test/zaksim.py path/to/zaksim path/to/ZAKOS
+
+With the kernel from 00e1f0e everything passes except `posix`, which fails
+because of #11 and #12.
+
 Programs are built with `build/sdk`, which can be copied anywhere. See
 [sdk/README.md](sdk/README.md).
 
@@ -27,7 +36,7 @@ Programs are built with `build/sdk`, which can be copied anywhere. See
 | `src/ansi`, `src/stdio`, `src/math` | The C library |
 | `src/regex` | Henry Spencer's `regcomp()` (its own licence, see `COPYRIGHT` there) |
 | `sdk` | Copied to the SDK: the `zcc` driver, `zakos.mk`, an example |
-| `test` | Tests. `zsim.py` is a model of the system calls, `prog` has the test programs |
+| `test` | Tests. `zsim.py` is a model of the system calls, `prog` has the test programs. `zaksim.py` runs them on ZAKOS |
 
 What the library needs from the kernel is in [KERNEL.md](KERNEL.md).
 
@@ -72,8 +81,7 @@ the kernel.
 
 ## Wrong code from sdcc 4.6.0
 
-Found while testing the library, worth knowing for every program and for the
-kernel:
+Worth knowing for every program and for the kernel:
 
 1. Generalized constant propagation loses a sign extension, for example in
    `lseek(fd, (long)-len, 1)`. The library and `zcc` use `--nogenconstprop`.
@@ -83,3 +91,6 @@ kernel:
 3. `(y + x - 0.5) - 0.5`: two float constants subtracted one after another from
    an expression, with an integer as the sum, become an integer addition to the
    bits of the float. Nothing detects it, write `y + x - 1.0`.
+4. Values written to on-chip registers of Z180 (`out0`) are lost, unless the
+   file is compiled with `--no-peep`. The library does not use them, the drivers
+   of the kernel do (#13).
