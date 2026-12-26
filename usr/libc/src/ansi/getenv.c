@@ -1,0 +1,28 @@
+/*
+ * (c) copyright 1987 by the Vrije Universiteit, Amsterdam, The Netherlands.
+ * See the copyright notice in the ACK home directory, in the file "Copyright".
+ */
+
+#include <stdlib.h>
+
+#include <unistd.h>
+
+char *
+getenv(const char *name)
+{
+	char **v = environ;
+	char *p;
+	const char *q;
+
+	if (v == NULL || name == NULL)
+		return (char *)NULL;
+	while ((p = *v++) != NULL) {
+		q = name;
+		while (*q && (*q == *p++))
+			q++;
+		if (*q || (*p != '='))
+			continue;
+		return p + 1;
+	}
+	return (char *)NULL;
+}

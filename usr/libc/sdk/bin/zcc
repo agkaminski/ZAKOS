@@ -1,0 +1,172 @@
+#!/bin/sh
+# zcc: compile and link programs for ZAKOS. See README.md.
+
+usage()
+{
+	cat >&2 <<'EOF'
+usage: zcc [options] file.c|file.s|file.rel|file.lib ...
+  -c            compile only, make a .rel for every source file
+  -o FILE       output file (default: name of the first file, .ZEX or .rel)
+  -I DIR, -D NAME[=VALUE], -U NAME
+                as in every C compiler
+  --nofloat     printf() and scanf() without floating point, saves about 5 KB
+  --map FILE    write the map of the program
+  --fast        optimize for speed, not for size
+  --allocs N    effort of the register allocator (default 3000). More is
+                slower to compile and gives a smaller program
+  -Xcc OPTION   pass OPTION to sdcc
+  -v            show the commands
+Set ZAKOS_SDCC if sdcc is not in PATH.
+EOF
+	exit 2
+}
+
+die()
+{
+	echo "zcc: $*" >&2
+	exit 1
+}
+
+find_tool()
+{
+	for tool; do
+		if command -v "$tool" > /dev/null 2>&1; then
+			echo "$tool"
+			return
+		fi
+	done
+	return 1
+}
+
+run()
+{
+	[ -z "$verbose" ] || echo "$@" >&2
+	"$@"
+}
+
+sdk=$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)
+
+CODE=0x1020	# after the header, see crt0.s
+STACK=61440	# 0xF000, the end of memory for the program
+
+only_compile= out= float=float map= verbose= sources= speed=--opt-code-size allocs=3000
+nl='
+'
+opts=
+add_opt() { opts="$opts$1$nl"; }
+
+while [ $# -gt 0 ]; do
+	arg=$1
+	shift
+	case $arg in
+	-o|-I|-D|-U|-Xcc|--map|--allocs)
+		[ $# -gt 0 ] || die "$arg needs a value"
+		val=$1
+		shift
+		;;
+	esac
+	case $arg in
+	-c)		only_compile=1 ;;
+	-o)		out=$val ;;
+	-I|-D|-U)	add_opt "$arg$val" ;;
+	-I*|-D*|-U*)	add_opt "$arg" ;;
+	-Xcc)		add_opt "$val" ;;
+	--nofloat)	float=nofloat ;;
+	--map)		map=$val ;;
+	--allocs)	allocs=$val ;;
+	--fast)		speed=--opt-code-speed ;;
+	-v)		verbose=1 ;;
+	-h|--help)	usage ;;
+	-*)		die "unknown option $arg" ;;
+	*.c|*.s|*.rel|*.lib)
+			[ -f "$arg" ] || die "$arg: no such file"
+			sources="$sources$arg$nl" ;;
+	*)		die "$arg: unknown type of file" ;;
+	esac
+done
+[ -n "$sources" ] || usage
+
+if [ -n "$ZAKOS_SDCC" ]; then
+	cc=$ZAKOS_SDCC
+	PATH=$PATH:$(dirname "$cc")
+else
+	cc=$(find_tool sdcc sdcc-sdcc) || die "sdcc not found, set ZAKOS_SDCC"
+fi
+as=$(find_tool sdasz80 sdcc-sdasz80) || die "sdasz80 not found"
+
+tmp=$(mktemp -d) || exit 1
+trap 'rm -rf "$tmp"' EXIT
+trap 'exit 1' HUP INT TERM
+
+# From here on split only at the ends of lines: names can have spaces
+IFS=$nl
+set -f
+
+first=$(echo "$sources" | head -n 1)
+base=$(basename "$first")
+base=${base%.*}
+if [ -n "$only_compile" ] && [ -n "$out" ] && [ "$(echo "$sources" | grep -c .)" -gt 1 ]; then
+	die "-c with -o takes one source file"
+fi
+
+n=0
+objects=
+for src in $sources; do
+	n=$((n + 1))
+	case $src in
+	*.c|*.s)
+		if [ -z "$only_compile" ]; then
+			obj=$tmp/$n.rel
+		elif [ -n "$out" ]; then
+			obj=$out
+		else
+			obj=$(basename "$src")
+			obj=${obj%.*}.rel
+		fi
+		;;
+	*)
+		[ -z "$only_compile" ] || die "$src: nothing to compile"
+		objects="$objects$src$nl"
+		continue
+		;;
+	esac
+	# Work in $tmp, sdcc leaves .asm, .lst and .sym next to the object.
+	# --nogenconstprop: sdcc 4.6.0 loses a sign extension with it.
+	# warning 93: double is a float, that is expected here. 323: argc and argv
+	case $src in
+	*.c)	run "$cc" -mz180 --std-sdcc99 "$speed" --max-allocs-per-node "$allocs" \
+			--nogenconstprop --disable-warning 93 --disable-warning 323 $opts "-I$sdk/include" \
+			-c -o "$tmp/$n.rel" "$src" || exit 1
+		awk -f "$sdk/share/check.awk" "$tmp/$n.asm" || die "$src: not usable" ;;
+	*.s)	run "$as" -g -o "$tmp/$n.rel" "$src" || exit 1 ;;
+	esac
+	[ "$obj" = "$tmp/$n.rel" ] || cp "$tmp/$n.rel" "$obj" || exit 1
+	objects="$objects$obj$nl"
+done
+[ -z "$only_compile" ] || exit 0
+
+objcopy=$(find_tool sdobjcopy sdcc-sdobjcopy objcopy) || die "objcopy not found"
+lib=$sdk/lib
+[ -n "$out" ] || out=$base.ZEX
+
+# --data-loc 0: data directly after the code, the rest is the heap
+run "$cc" -mz180 --no-std-crt0 --nostdlib --code-loc $CODE --data-loc 0 \
+	-o "$tmp/out.ihx" "$lib/crt0.rel" $objects \
+	"$lib/libc.lib" "$lib/$float.lib" > "$tmp/link.log" 2>&1
+status=$?
+cat "$tmp/link.log" >&2
+# The linker only warns about undefined symbols
+if [ $status -ne 0 ] || grep -q "Undefined Global" "$tmp/link.log"; then
+	die "$out: link failed"
+fi
+[ -z "$map" ] || cp "$tmp/out.map" "$map" || exit 1
+
+end=$(awk '$2 == "s__HEAP" { print $1 }' "$tmp/out.map")
+[ -n "$end" ] || die "$out: no s__HEAP in the map"
+end=$(printf '%d' "0x$end")
+[ "$end" -lt $STACK ] ||
+	die "$out: code and data are $((end - STACK)) bytes too big"
+
+run "$objcopy" -Iihex -Obinary "$tmp/out.ihx" "$tmp/out.bin" || exit 1
+cp "$tmp/out.bin" "$out" || exit 1
+echo "$out: $(($(wc -c < "$tmp/out.bin"))) bytes, $((STACK - end)) left for the heap"

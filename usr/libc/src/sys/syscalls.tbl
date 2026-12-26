@@ -1,0 +1,45 @@
+# ZAKOS system calls: "name number".
+#
+# mksyscall.sh turns every line into a module with the entry point
+# __sys_<name>().  "-" means that the kernel does not have the call yet: the
+# entry point returns -ENOSYS without entering the kernel, because the kernel
+# does not check the number (it would jump through whatever is after its table).
+# When the kernel gets a call, put its number here. Prototypes and the expected
+# semantics of the missing calls are in syscall.h.
+
+fork		0
+waitpid		1
+exit		2
+msleep		3
+execv		4
+open		5
+close		6
+read		7
+write		8
+truncate	9
+ftruncate	10
+readdir		11
+remove		12
+dup2		13
+
+lseek		-
+stat		-
+fstat		-
+rename		-
+mkdir		-
+rmdir		-
+chmod		-
+utime		-
+ioctl		-
+fcntl		-
+pipe		-
+chdir		-
+getcwd		-
+execve		-
+getpid		-
+getppid		-
+kill		-
+alarm		-
+time		-
+times		-
+sync		-

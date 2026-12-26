@@ -1,0 +1,22 @@
+# Numbers of the calls the kernel does not have yet, for the tests only
+lseek		64
+stat		65
+fstat		66
+rename		67
+mkdir		68
+rmdir		69
+chmod		70
+utime		71
+ioctl		72
+fcntl		73
+pipe		74
+chdir		75
+getcwd		76
+execve		77
+getpid		78
+getppid		79
+kill		80
+alarm		81
+time		82
+times		83
+sync		84

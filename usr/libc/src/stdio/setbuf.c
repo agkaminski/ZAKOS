@@ -1,0 +1,12 @@
+/*
+ * setbuf.c - control buffering of a stream
+ */
+
+#include <stdio.h>
+#include "loc_incl.h"
+
+void
+setbuf(FILE *stream, char *buf)
+{
+	(void) setvbuf(stream, buf, (buf ? _IOFBF : _IONBF), (size_t) BUFSIZ);
+}
