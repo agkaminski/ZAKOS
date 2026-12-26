@@ -5,7 +5,7 @@ The C library and the SDK for ZAKOS programs. C90 with parts of C99
 of the system calls the kernel has.
 
 It started from the MINIX 2 library (BSD licence, see `LICENSE`) and is now
-written for ZAKOS only: 16-bit `int`, sdcc 4.6.0, one process per 56 KB
+written for ZAKOS only: 16-bit `int`, sdcc 4.6.0 or 4.5.0, one process per 56 KB
 address space.
 
 ## Building
@@ -93,4 +93,7 @@ Worth knowing for every program and for the kernel:
    bits of the float. Nothing detects it, write `y + x - 1.0`.
 4. Values written to on-chip registers of Z180 (`out0`) are lost, unless the
    file is compiled with `--no-peep`. The library does not use them, the drivers
-   of the kernel do (#13).
+   of the kernel do (#13). 4.5.0 does not have this bug.
+
+sdcc 4.5.0 loses assignments in a loop to a local variable which is not
+initialized in its definition, seen once, in `p_ere()` in `src/regex/regcomp.c`.

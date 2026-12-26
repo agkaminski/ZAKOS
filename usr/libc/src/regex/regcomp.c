@@ -270,8 +270,9 @@ static void
 p_ere(struct parse *p, int stop)
 {
 	char c;
-	sopno prevback;
-	sopno prevfwd;
+	/* Set only for sdcc 4.5.0, which otherwise loses the later assignments */
+	sopno prevback = 0;
+	sopno prevfwd = 0;
 	sopno conc;
 	int first = 1;		/* is this the first alternative? */
 

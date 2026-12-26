@@ -1,7 +1,7 @@
 # ZAKOS SDK
 
 The compiled C library, headers and tools to build programs for ZAKOS. Needs
-sdcc 4.6.0 in `PATH` (also as `sdcc-sdcc`), or its path in `ZAKOS_SDCC`.
+sdcc 4.6.0 or 4.5.0 in `PATH` (also as `sdcc-sdcc`), or its path in `ZAKOS_SDCC`.
 
 ## Building a program
 
